@@ -1,100 +1,43 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>SpamGuard AI</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <meta name="theme-color" content="#080d18">
+    <title>SpamGuard — Message Security</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-
-<body>
-
-    <div class="container">
-
-        <!-- Navigation Bar -->
-        <div class="navigation">
-
-            <a href="{{ url_for('home') }}">Home</a>
-
-            <a href="{{ url_for('show_metrics') }}">
-                Performance Dashboard
-            </a>
-
-            <a href="{{ url_for('history') }}">
-                Prediction History
-            </a>
-
-        </div>
-
-
-        <!-- Header -->
-        <h1>SpamGuard AI</h1>
-
-        <p class="subtitle">
-            SMS Spam Detection System
-        </p>
-
-
-        <!-- Message Input -->
-        <label for="message">
-            Enter your SMS message
-        </label>
-
-        <textarea
-            id="message"
-            placeholder="Type your message here..."
-        ></textarea>
-
-
-        <!-- Sample Messages -->
-        <div class="sample-buttons">
-
-            <button type="button"
-                    onclick="loadSample('ham')">
-                Try HAM Example
-            </button>
-
-            <button type="button"
-                    onclick="loadSample('spam')">
-                Try SPAM Example
-            </button>
-
-        </div>
-
-
-        <!-- Action Buttons -->
-        <div class="button-group">
-
-            <button
-                id="checkBtn"
-                onclick="checkMessage()">
-                Check Message
-            </button>
-
-            <button
-                id="clearBtn"
-                class="clear-btn"
-                onclick="clearMessage()">
-                Clear Message
-            </button>
-
-        </div>
-
-
-        <!-- Prediction Result -->
-        <div id="result" class="result"></div>
-
-    </div>
-
-
-    <!-- JavaScript -->
+<body class="app-shell">
+    <header class="topbar">
+        <a class="brand" href="/"><span class="brand-mark">S</span><span>spam<span class="brand-light">guard</span><small>MESSAGE INTELLIGENCE</small></span></a>
+        <nav class="navigation" aria-label="Main navigation">
+            <a class="active" href="/">Scanner</a><a href="/metrics">Model insights</a><a href="/history">Scan history</a>
+        </nav>
+        <span class="system-status"><i></i> SYSTEM READY</span>
+    </header>
+    <main class="workspace">
+        <section class="intro">
+            <div class="eyebrow"><span></span> PERSONAL MESSAGE SECURITY</div>
+            <h1>Know what’s hiding<br>inside your <em>messages.</em></h1>
+            <p>Spot suspicious patterns before you click, reply, or share.</p>
+        </section>
+        <section class="scanner-card" aria-labelledby="scanner-title">
+            <div class="card-heading">
+                <div class="heading-icon">⌁</div><div><h2 id="scanner-title">Message scanner</h2><p>Paste a text or message to inspect it</p></div>
+                <span class="private-tag"><span>◆</span> LOCAL HISTORY</span>
+            </div>
+            <label class="sr-only" for="message">Message to analyze</label>
+            <div class="input-wrap"><textarea id="message" maxlength="5000" placeholder="Paste your message here…&#10;&#10;We’ll check for links, urgency, suspicious offers, and other common scam signals." spellcheck="false"></textarea><div class="input-meta"><span>✳ &nbsp;Scans are saved in this app’s prediction history</span><span id="charCount">0 / 5000</span></div></div>
+            <div class="examples"><span>TRY AN EXAMPLE</span><button type="button" class="chip" onclick="loadSample('ham')">Everyday text <b>↗</b></button><button type="button" class="chip" onclick="loadSample('spam')">Suspicious offer <b>↗</b></button><button type="button" class="text-button" onclick="clearMessage()">Clear</button></div>
+            <div class="actions"><button id="checkBtn" class="scan-button" onclick="checkMessage()"><span>Analyze message</span><b>→</b></button><span class="scan-note">Usually takes less than a second</span></div>
+            <div id="result" class="result" aria-live="polite"></div>
+        </section>
+        <section class="signal-row"><article><span class="signal-icon violet">⌕</span><div><b>Pattern aware</b><small>Reads wording and character patterns</small></div></article><article><span class="signal-icon green">✓</span><div><b>Reasons included</b><small>See the cues behind each result</small></div></article><article><span class="signal-icon blue">◈</span><div><b>Make the call</b><small>Use the result as a signal, not a guarantee</small></div></article></section>
+        <footer>SpamGuard helps you assess suspicious messages. Always verify unexpected requests through a trusted channel.</footer>
+    </main>
     <script src="{{ url_for('static', filename='script.js') }}"></script>
-
 </body>
-
 </html>

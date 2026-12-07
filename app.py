@@ -1,198 +1,134 @@
 import csv
-from datetime import datetime
-
-
-
-
-
-
-from flask import Flask, request, jsonify, render_template
-import joblib
-import string
 import json
+import re
+import string
+from datetime import datetime
 from pathlib import Path
 
+import joblib
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
-
-# Load trained model
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "model" / "saved" / "spam_model.joblib"
-# Prediction History File
+METRICS_PATH = BASE_DIR / "model" / "saved" / "evaluation_metrics.json"
 HISTORY_PATH = BASE_DIR / "prediction_history.csv"
 model = joblib.load(MODEL_PATH)
-
-
-# Load evaluation metrics
-METRICS_PATH = BASE_DIR / "model" / "saved" / "evaluation_metrics.json"
-
-with open(METRICS_PATH, "r") as file:
+with METRICS_PATH.open(encoding="utf-8") as file:
     evaluation_metrics = json.load(file)
+SPAM_THRESHOLD = evaluation_metrics.get("spam_threshold", 0.5)
 
-
-# Create history file if it does not exist
 if not HISTORY_PATH.exists():
-    with open(HISTORY_PATH, "w", newline="", encoding="utf-8") as file:
-        writer = csv.writer(file)
-
-        writer.writerow([
-            "Date & Time",
-            "Message",
-            "Prediction"
-        ])    
+    with HISTORY_PATH.open("w", newline="", encoding="utf-8") as file:
+        csv.writer(file).writerow(["Date & Time", "Message", "Prediction"])
 
 
-# Text preprocessing function
 def clean_message(message):
-    message = message.lower()
+    """Keep useful digits/URLs while normalizing text like the training pipeline."""
+    message = message.lower().replace("’", "'")
+    message = re.sub(r"https?://\S+|www\.\S+", " urltoken ", message)
+    message = message.translate(str.maketrans("", "", string.punctuation.replace("@", "")))
+    return " ".join(message.split())
 
-    message = message.translate(
-        str.maketrans("", "", string.punctuation)
-    )
 
-    message = " ".join(message.split())
+def explain_message(original, cleaned, spam_score):
+    """Combine model evidence with readable risk cues found in the original SMS."""
+    reasons = []
+    try:
+        vectorizer = model.named_steps["features"]
+        classifier = model.named_steps["classifier"]
+        vector = vectorizer.transform([cleaned])
+        contributions = vector.multiply(classifier.coef_[0]).toarray()[0]
+        word_vectorizer = dict(vectorizer.transformer_list)["word"]
+        names = word_vectorizer.get_feature_names_out()
+        generic_words = {"your", "now", "been", "are", "for", "you", "the", "and", "with", "from", "that", "this", "have"}
+        ranked = sorted(((contributions[i], names[i]) for i in range(len(names))
+                         if contributions[i] > 0 and len(names[i]) > 3
+                         and names[i] not in generic_words), reverse=True) if spam_score >= SPAM_THRESHOLD else []
+        for _, term in ranked:
+            readable = term.replace("word__", "").replace("char__", "")
+            if readable and readable not in reasons:
+                reasons.append(f"Spam-associated wording: “{readable}”")
+            if len(reasons) == 3:
+                break
+    except (AttributeError, KeyError, IndexError, ValueError):
+        pass
 
-    return message
+    cues = [
+        (r"https?://|www\.", "Contains a web link; check its destination before opening."),
+        (r"\b(verify|update|suspend|locked|unusual activity|login)\b", "Uses account or security language that can pressure recipients to act."),
+        (r"\b(claim|won|winner|prize|reward|free|congratulations)\b", "Promises a prize, reward, or free offer."),
+        (r"\b(urgent|immediately|limited time|act now|expires today)\b", "Creates urgency or pressure to respond quickly."),
+        (r"\b(call|text|reply)\s+(now|today)|\bclick\s+(here|now)\b", "Pushes for a quick reply or click."),
+        (r"\b\d{1,3}%\s*(off|discount)|\$\s?\d+|\b\d+\s?(dollars|pounds|euros)\b", "Mentions a money offer or discount."),
+    ]
+    for pattern, explanation in cues:
+        if re.search(pattern, original, re.IGNORECASE) and explanation not in reasons:
+            reasons.append(explanation)
+    if not reasons:
+        reasons.append("No strong spam signals were found; the classification follows the overall wording pattern.")
+    if 0.40 <= spam_score <= 0.60:
+        reasons.append("The model score is close to the decision boundary, so treat this result with extra care.")
+    return reasons[:4]
 
-# Home Route
+
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
+def read_history():
+    with HISTORY_PATH.open("r", newline="", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
 
-# Performance Dashboard Route
+
 @app.route("/metrics")
 def show_metrics():
-
-    records = []
-
-    with open(HISTORY_PATH, "r", newline="", encoding="utf-8") as file:
-        reader = csv.DictReader(file)
-        records = list(reader)
-
-    total_spam = sum(
-        1 for record in records
-        if record["Prediction"] == "SPAM"
-    )
-
-    total_ham = sum(
-        1 for record in records
-        if record["Prediction"] == "HAM"
-    )
-
-    return render_template(
-        "metrics.html",
-        metrics=evaluation_metrics,
-        total_spam=total_spam,
-        total_ham=total_ham
-    )
+    records = read_history()
+    return render_template("metrics.html", metrics=evaluation_metrics,
+                           total_spam=sum(r["Prediction"] == "SPAM" for r in records),
+                           total_ham=sum(r["Prediction"] == "HAM" for r in records))
 
 
-
-# Prediction Route
 @app.route("/predict", methods=["POST"])
 def predict():
-
-    # Check JSON request
     if not request.is_json:
-        return jsonify({
-            "error": "Please send JSON data"
-        }), 400
-
+        return jsonify(error="Please send JSON data"), 400
     data = request.get_json(silent=True)
-
     if not isinstance(data, dict):
-        return jsonify({
-            "error": "Invalid JSON data"
-        }), 400
-
+        return jsonify(error="Invalid JSON data"), 400
     message = data.get("message", "")
-
-    # Check message type
     if not isinstance(message, str):
-        return jsonify({
-            "error": "Message must be text"
-        }), 400
-
+        return jsonify(error="Message must be text"), 400
     if not message.strip():
-        return jsonify({
-            "error": "Please enter a message"
-        }), 400
+        return jsonify(error="Please enter a message"), 400
+    cleaned = clean_message(message)
+    probabilities = model.predict_proba([cleaned])[0]
+    spam_index = list(model.classes_).index("spam")
+    spam_score = float(probabilities[spam_index])
+    account_action = (re.search(r"\b(account|bank|payment|card|security|password|verify|login)\b", message, re.I)
+                      and re.search(r"\b(verify|update|confirm|login|click|restore|suspended|locked)\b", message, re.I))
+    urgent_offer = (re.search(r"\b(urgent|today|now|limited time|expires)\b", message, re.I)
+                    and re.search(r"\b(prize|won|winner|reward|claim|free)\b", message, re.I))
+    rule_spam = bool(account_action or urgent_offer)
+    prediction = "SPAM" if spam_score >= SPAM_THRESHOLD or rule_spam else "HAM"
+    if rule_spam:
+        spam_score = max(spam_score, SPAM_THRESHOLD + 0.08)
+    confidence = spam_score if prediction == "SPAM" else 1 - spam_score
+    reasons = explain_message(message, cleaned, spam_score)
+    with HISTORY_PATH.open("a", newline="", encoding="utf-8") as file:
+        csv.writer(file).writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), message, prediction])
+    return jsonify(message=message, prediction=prediction,
+                   confidence=round(confidence * 100, 2), spam_probability=round(spam_score * 100, 2),
+                   reasons=reasons)
 
-    # Clean message
-    cleaned_message = clean_message(message)
 
-    # Predict
-    prediction = model.predict([cleaned_message])[0]
-    probabilities = model.predict_proba([cleaned_message])[0]
-
-    confidence = round(max(probabilities) * 100, 2)
-
-    # Save prediction history
-    with open(HISTORY_PATH, "a", newline="", encoding="utf-8") as file:
-
-        writer = csv.writer(file)
-
-        writer.writerow([
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            message,
-            str(prediction).upper()
-        ])
-
-    # Return JSON response
-    return jsonify({
-        "message": cleaned_message,
-        "prediction": str(prediction).upper(),
-        "confidence": confidence
-    })
-
-# Prediction History Route
 @app.route("/history")
 def history():
-
-    records = []
-
-    with open(HISTORY_PATH, "r", newline="", encoding="utf-8") as file:
-        reader = csv.DictReader(file)
-        records = list(reader)
-
-    total_spam = sum(
-        1 for record in records
-        if record["Prediction"] == "SPAM"
-    )
-
-    total_ham = sum(
-        1 for record in records
-        if record["Prediction"] == "HAM"
-    )
-
-    return render_template(
-        "history.html",
-        records=records,
-        total_spam=total_spam,
-        total_ham=total_ham,
-        total=len(records)
-    )
-
-
-    # Save prediction history
-    with open(HISTORY_PATH, "a", newline="", encoding="utf-8") as file:
-
-        writer = csv.writer(file)
-
-        writer.writerow([
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            message,
-            str(prediction).upper()
-        ])
- 
-             
-
-        return jsonify({
-            "message": cleaned_message,
-            "prediction": str(prediction).upper()
-        })
+    records = read_history()
+    return render_template("history.html", records=records,
+                           total_spam=sum(r["Prediction"] == "SPAM" for r in records),
+                           total_ham=sum(r["Prediction"] == "HAM" for r in records), total=len(records))
 
 
 if __name__ == "__main__":
