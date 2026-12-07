@@ -67,8 +67,8 @@ def explain_message(original, cleaned, spam_score):
             reasons.append(explanation)
     if not reasons:
         reasons.append("No strong spam signals were found; the classification follows the overall wording pattern.")
-    if 0.40 <= spam_score <= 0.60:
-        reasons.append("The model score is close to the decision boundary, so treat this result with extra care.")
+    if abs(spam_score - SPAM_THRESHOLD) <= 0.08:
+        reasons.append("The spam score is close to the decision line; verify the sender before acting.")
     return reasons[:4]
 
 
@@ -87,7 +87,8 @@ def show_metrics():
     records = read_history()
     return render_template("metrics.html", metrics=evaluation_metrics,
                            total_spam=sum(r["Prediction"] == "SPAM" for r in records),
-                           total_ham=sum(r["Prediction"] == "HAM" for r in records))
+                           total_ham=sum(r["Prediction"] == "HAM" for r in records),
+                           total_review=sum(r["Prediction"] == "REVIEW" for r in records))
 
 
 @app.route("/predict", methods=["POST"])
@@ -106,16 +107,28 @@ def predict():
     probabilities = model.predict_proba([cleaned])[0]
     spam_index = list(model.classes_).index("spam")
     spam_score = float(probabilities[spam_index])
-    account_action = (re.search(r"\b(account|bank|payment|card|security|password|verify|login)\b", message, re.I)
-                      and re.search(r"\b(verify|update|confirm|login|click|restore|suspended|locked)\b", message, re.I))
-    urgent_offer = (re.search(r"\b(urgent|today|now|limited time|expires)\b", message, re.I)
-                    and re.search(r"\b(prize|won|winner|reward|claim|free)\b", message, re.I))
-    rule_spam = bool(account_action or urgent_offer)
-    prediction = "SPAM" if spam_score >= SPAM_THRESHOLD or rule_spam else "HAM"
-    if rule_spam:
-        spam_score = max(spam_score, SPAM_THRESHOLD + 0.08)
-    confidence = spam_score if prediction == "SPAM" else 1 - spam_score
+    account_context = re.search(
+        r"\b(account|bank|payment|card|security|password|verify|login|transaction)\b",
+        message, re.I,
+    )
+    account_action = re.search(
+        r"\b(verify|update|confirm|login|click|visit|restore|suspended|locked|unblock)\b",
+        message, re.I,
+    )
+    has_link = re.search(
+        r"https?://|www\.|(?<!@)\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|in|co|uk)\b(?:/\S*)?",
+        message, re.I,
+    )
+    review_required = bool(account_context and account_action and has_link)
+    # Account-action links need a human check: legitimate notices and phishing
+    # texts can look similar, so don't present this combination as confirmed spam.
+    prediction = ("REVIEW" if review_required else
+                  "SPAM" if spam_score >= SPAM_THRESHOLD else "HAM")
+    confidence = max(spam_score, 1 - spam_score)
     reasons = explain_message(message, cleaned, spam_score)
+    if review_required:
+        reasons.insert(0, "This account-related link could be legitimate or deceptive; verify it in the official app or website.")
+        reasons = reasons[:4]
     with HISTORY_PATH.open("a", newline="", encoding="utf-8") as file:
         csv.writer(file).writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), message, prediction])
     return jsonify(message=message, prediction=prediction,
@@ -128,7 +141,9 @@ def history():
     records = read_history()
     return render_template("history.html", records=records,
                            total_spam=sum(r["Prediction"] == "SPAM" for r in records),
-                           total_ham=sum(r["Prediction"] == "HAM" for r in records), total=len(records))
+                           total_ham=sum(r["Prediction"] == "HAM" for r in records),
+                           total_review=sum(r["Prediction"] == "REVIEW" for r in records),
+                           total=len(records))
 
 
 if __name__ == "__main__":

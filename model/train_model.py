@@ -43,14 +43,29 @@ def make_model():
     ])
 
 model = make_model()
-# Choose a spam-sensitive cutoff using out-of-fold training predictions only.
+# Favor fewer false alarms while keeping spam recall at or above 88% on
+# out-of-fold training predictions. The held-out test split remains untouched
+# until the final evaluation below.
+MIN_SPAM_RECALL = 0.88
 oof = cross_val_predict(model, X_train, y_train, cv=5, method="predict_proba", n_jobs=-1)
 spam_index = list(sorted(y_train.unique())).index("spam")
 oof_spam = oof[:, spam_index]
-thresholds = [i / 100 for i in range(20, 61, 2)]
-threshold = max(thresholds, key=lambda t: f1_score(
-    (y_train == "spam").astype(int), (oof_spam >= t).astype(int), zero_division=0
-))
+y_train_binary = (y_train == "spam").astype(int)
+threshold_results = []
+for candidate in [i / 100 for i in range(20, 61)]:
+    candidate_predictions = (oof_spam >= candidate).astype(int)
+    threshold_results.append((
+        candidate,
+        precision_score(y_train_binary, candidate_predictions, zero_division=0),
+        recall_score(y_train_binary, candidate_predictions, zero_division=0),
+        f1_score(y_train_binary, candidate_predictions, zero_division=0),
+    ))
+eligible_thresholds = [result for result in threshold_results
+                       if result[2] >= MIN_SPAM_RECALL]
+if eligible_thresholds:
+    threshold = max(eligible_thresholds, key=lambda result: result[1:])[0]
+else:
+    threshold = max(threshold_results, key=lambda result: result[3])[0]
 model.fit(X_train, y_train)
 test_spam = model.predict_proba(X_test)[:, list(model.classes_).index("spam")]
 predictions = (test_spam >= threshold).astype(int)

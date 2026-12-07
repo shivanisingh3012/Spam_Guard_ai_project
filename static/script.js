@@ -35,30 +35,40 @@ async function checkMessage() {
 function showResult(data) {
     const result = document.getElementById("result");
     const spam = data.prediction === "SPAM";
-    result.className = `result ${spam ? "spam" : "ham"}`;
+    const review = data.prediction === "REVIEW";
+    const spamScore = Math.max(0, Math.min(100, Number(data.spam_probability) || 0));
+    result.className = `result ${spam ? "spam" : review ? "review" : "ham"}`;
     result.replaceChildren();
     const top = document.createElement("div");
     top.className = "result-top";
     const icon = document.createElement("span");
     icon.className = "result-icon";
-    icon.textContent = spam ? "!" : "✓";
+    icon.textContent = spam ? "!" : review ? "?" : "✓";
     const titleWrap = document.createElement("div");
     const title = document.createElement("div");
     title.className = "result-label";
-    title.textContent = spam ? "Potential spam detected" : "Looks like a normal message";
+    title.textContent = spam ? "Potential spam detected" : review ? "Needs a closer look" : "No strong spam signals found";
     const subtitle = document.createElement("div");
     subtitle.className = "result-sub";
-    subtitle.textContent = spam ? "This message has patterns commonly found in unwanted or deceptive texts." : "The model found fewer patterns associated with spam.";
+    subtitle.textContent = review
+        ? "This message combines account-related wording with a link. It may be legitimate; open the official app or website directly."
+        : spam
+            ? "The model found patterns often seen in unwanted or deceptive texts. Review the sender before acting."
+            : "This looks less like spam, but the scanner can make mistakes. Verify unexpected requests directly.";
     titleWrap.append(title, subtitle);
     const confidence = document.createElement("div");
     confidence.className = "confidence";
-    confidence.innerHTML = `<small>MODEL CONFIDENCE</small>${Number(data.confidence).toFixed(1)}%`;
+    const scoreLabel = document.createElement("small");
+    scoreLabel.textContent = "SPAM SCORE";
+    const scoreValue = document.createElement("span");
+    scoreValue.textContent = `${spamScore.toFixed(1)}%`;
+    confidence.append(scoreLabel, scoreValue);
     top.append(icon, titleWrap, confidence);
     const track = document.createElement("div");
     track.className = "confidence-track";
     const fill = document.createElement("div");
     fill.className = "confidence-fill";
-    fill.style.width = `${Math.max(0, Math.min(100, Number(data.confidence)))}%`;
+    fill.style.width = `${spamScore}%`;
     track.append(fill);
     const heading = document.createElement("div");
     heading.className = "reasons-title";

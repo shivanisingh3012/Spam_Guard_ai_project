@@ -47,6 +47,11 @@
             Total Test Samples: {{ metrics.test_samples }}
         </p>
 
+        <p>
+            Spam decision threshold: {{ "%.0f"|format(metrics.spam_threshold * 100) }}% spam score.
+            The cutoff is chosen to reduce false alarms while retaining at least 88% spam recall during cross-validation.
+        </p>
+
 
         <!-- Performance Metrics -->
         <div class="metrics-grid">
@@ -110,7 +115,7 @@
 
         <!-- Message Classification Statistics -->
 
-        {% set total_messages = total_spam + total_ham %}
+        {% set total_messages = total_spam + total_ham + total_review %}
         {% set total_messages = [total_messages, 1]|max %}
 
         <div class="chart-section">
@@ -158,7 +163,7 @@
 
                     <div class="chart-title">
                         <span class="status-dot ham-dot"></span>
-                        <span>Safe Messages</span>
+                        <span>No Strong Spam Signals</span>
                     </div>
 
                     <strong>{{ total_ham }}</strong>
@@ -175,6 +180,34 @@
 
                 <p>
                     {{ (total_ham / total_messages * 100)|round(1) }}%
+                    of total messages
+                </p>
+
+            </div>
+
+            <div class="chart-item review-card">
+
+                <div class="chart-header">
+
+                    <div class="chart-title">
+                        <span class="status-dot review-dot"></span>
+                        <span>Needs Review</span>
+                    </div>
+
+                    <strong>{{ total_review }}</strong>
+
+                </div>
+
+                <div class="chart-track">
+
+                    <div class="chart-fill review-fill"
+                         style="width: {{ (total_review / total_messages * 100)|round(1) }}%">
+                    </div>
+
+                </div>
+
+                <p>
+                    {{ (total_review / total_messages * 100)|round(1) }}%
                     of total messages
                 </p>
 

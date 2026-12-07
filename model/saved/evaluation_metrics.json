@@ -1,18 +1,18 @@
 {
     "model": "Word + character TF-IDF Logistic Regression",
-    "accuracy": 0.9883040935672515,
-    "precision": 0.9523809523809523,
-    "recall": 0.9523809523809523,
-    "f1_score": 0.9523809523809523,
-    "spam_threshold": 0.24,
+    "accuracy": 0.9834307992202729,
+    "precision": 0.9823008849557522,
+    "recall": 0.8809523809523809,
+    "f1_score": 0.9288702928870293,
+    "spam_threshold": 0.38,
     "confusion_matrix": [
         [
-            894,
-            6
+            898,
+            2
         ],
         [
-            6,
-            120
+            15,
+            111
         ]
     ],
     "labels": [
