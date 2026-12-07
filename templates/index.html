@@ -1,0 +1,100 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SpamGuard AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <!-- Navigation Bar -->
+        <div class="navigation">
+
+            <a href="{{ url_for('home') }}">Home</a>
+
+            <a href="{{ url_for('show_metrics') }}">
+                Performance Dashboard
+            </a>
+
+            <a href="{{ url_for('history') }}">
+                Prediction History
+            </a>
+
+        </div>
+
+
+        <!-- Header -->
+        <h1>SpamGuard AI</h1>
+
+        <p class="subtitle">
+            SMS Spam Detection System
+        </p>
+
+
+        <!-- Message Input -->
+        <label for="message">
+            Enter your SMS message
+        </label>
+
+        <textarea
+            id="message"
+            placeholder="Type your message here..."
+        ></textarea>
+
+
+        <!-- Sample Messages -->
+        <div class="sample-buttons">
+
+            <button type="button"
+                    onclick="loadSample('ham')">
+                Try HAM Example
+            </button>
+
+            <button type="button"
+                    onclick="loadSample('spam')">
+                Try SPAM Example
+            </button>
+
+        </div>
+
+
+        <!-- Action Buttons -->
+        <div class="button-group">
+
+            <button
+                id="checkBtn"
+                onclick="checkMessage()">
+                Check Message
+            </button>
+
+            <button
+                id="clearBtn"
+                class="clear-btn"
+                onclick="clearMessage()">
+                Clear Message
+            </button>
+
+        </div>
+
+
+        <!-- Prediction Result -->
+        <div id="result" class="result"></div>
+
+    </div>
+
+
+    <!-- JavaScript -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+
+</html>

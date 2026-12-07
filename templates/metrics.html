@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Model Performance | SpamGuard AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <!-- Navigation -->
+        <div class="navigation">
+
+            <a href="{{ url_for('home') }}">Home</a>
+
+            <a href="{{ url_for('show_metrics') }}">
+                Performance Dashboard
+            </a>
+
+            <a href="{{ url_for('history') }}">
+                Prediction History
+            </a>
+
+        </div>
+
+
+        <!-- Dashboard Heading -->
+        <h1>Model Performance Dashboard</h1>
+
+        <p class="subtitle">
+            SpamGuard AI - Evaluation Results
+        </p>
+
+
+        <!-- Model Information -->
+        <h2>{{ metrics.model }}</h2>
+
+        <p>
+            Total Test Samples: {{ metrics.test_samples }}
+        </p>
+
+
+        <!-- Performance Metrics -->
+        <div class="metrics-grid">
+
+            <div class="metric-card">
+                <h3>Accuracy</h3>
+                <p>
+                    {{ "%.2f"|format(metrics.accuracy * 100) }}%
+                </p>
+            </div>
+
+            <div class="metric-card">
+                <h3>Precision</h3>
+                <p>
+                    {{ "%.2f"|format(metrics.precision * 100) }}%
+                </p>
+            </div>
+
+            <div class="metric-card">
+                <h3>Recall</h3>
+                <p>
+                    {{ "%.2f"|format(metrics.recall * 100) }}%
+                </p>
+            </div>
+
+            <div class="metric-card">
+                <h3>F1-Score</h3>
+                <p>
+                    {{ "%.2f"|format(metrics.f1_score * 100) }}%
+                </p>
+            </div>
+
+        </div>
+
+
+        <!-- Confusion Matrix -->
+        <h2>Confusion Matrix</h2>
+
+        <table class="confusion-table">
+
+            <tr>
+                <th>Actual / Predicted</th>
+                <th>{{ metrics.labels[0] }}</th>
+                <th>{{ metrics.labels[1] }}</th>
+            </tr>
+
+            <tr>
+                <th>{{ metrics.labels[0] }}</th>
+                <td>{{ metrics.confusion_matrix[0][0] }}</td>
+                <td>{{ metrics.confusion_matrix[0][1] }}</td>
+            </tr>
+
+            <tr>
+                <th>{{ metrics.labels[1] }}</th>
+                <td>{{ metrics.confusion_matrix[1][0] }}</td>
+                <td>{{ metrics.confusion_matrix[1][1] }}</td>
+            </tr>
+
+        </table>
+
+
+        <!-- Message Classification Statistics -->
+
+        {% set total_messages = total_spam + total_ham %}
+        {% set total_messages = [total_messages, 1]|max %}
+
+        <div class="chart-section">
+
+            <h2>Message Classification Statistics</h2>
+
+            <p class="chart-subtitle">
+                Previously checked messages
+            </p>
+
+            <!-- Spam Statistics -->
+            <div class="chart-item spam-card">
+
+                <div class="chart-header">
+
+                    <div class="chart-title">
+                        <span class="status-dot spam-dot"></span>
+                        <span>Spam Detected</span>
+                    </div>
+
+                    <strong>{{ total_spam }}</strong>
+
+                </div>
+
+                <div class="chart-track">
+
+                    <div class="chart-fill spam-fill"
+                         style="width: {{ (total_spam / total_messages * 100)|round(1) }}%">
+                    </div>
+
+                </div>
+
+                <p>
+                    {{ (total_spam / total_messages * 100)|round(1) }}%
+                    of total messages
+                </p>
+
+            </div>
+
+
+            <!-- Ham Statistics -->
+            <div class="chart-item ham-card">
+
+                <div class="chart-header">
+
+                    <div class="chart-title">
+                        <span class="status-dot ham-dot"></span>
+                        <span>Safe Messages</span>
+                    </div>
+
+                    <strong>{{ total_ham }}</strong>
+
+                </div>
+
+                <div class="chart-track">
+
+                    <div class="chart-fill ham-fill"
+                         style="width: {{ (total_ham / total_messages * 100)|round(1) }}%">
+                    </div>
+
+                </div>
+
+                <p>
+                    {{ (total_ham / total_messages * 100)|round(1) }}%
+                    of total messages
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- Back to Home -->
+        <br>
+
+        <a href="{{ url_for('home') }}" class="back-btn">
+            Back to Home
+        </a>
+
+    </div>
+
+</body>
+
+</html>

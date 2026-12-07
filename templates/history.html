@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Prediction History | SpamGuard AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container history-container">
+
+        <h1>Prediction History</h1>
+
+        <p class="subtitle">
+            Previously Checked SMS Messages
+        </p>
+
+        <div class="history-stats">
+
+            <div class="history-card">
+                <h3>Total Messages</h3>
+                <p>{{ total }}</p>
+            </div>
+
+            <div class="history-card">
+                <h3>Spam Messages</h3>
+                <p>{{ total_spam }}</p>
+            </div>
+
+            <div class="history-card">
+                <h3>Ham Messages</h3>
+                <p>{{ total_ham }}</p>
+            </div>
+
+        </div>
+
+        <h2>Recent Predictions</h2>
+
+        {% if records %}
+
+        <div class="history-table-wrapper">
+
+            <table class="confusion-table">
+
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Message</th>
+                    <th>Prediction</th>
+                </tr>
+
+                {% for record in records|reverse %}
+
+                <tr>
+                    <td>{{ record["Date & Time"] }}</td>
+
+                    <td class="message-cell">
+                        {{ record["Message"] }}
+                    </td>
+
+                    <td>
+                        <span class="{{ record['Prediction']|lower }}">
+                            {{ record["Prediction"] }}
+                        </span>
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <p class="empty-history">
+            No prediction history available yet.
+        </p>
+
+        {% endif %}
+
+        <br>
+
+        <a href="/" class="back-btn">Back to Home</a>
+
+    </div>
+
+</body>
+</html>
